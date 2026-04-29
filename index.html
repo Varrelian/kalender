@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kalender PWA</title>
+  <meta name="description" content="Kalender pribadi dengan notifikasi, event, dan tampilan elegan" />
+  <meta name="theme-color" content="#0f0f1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kalender" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Background overlay -->
+  <div id="bg-layer"></div>
+  <div id="bg-overlay"></div>
+
+  <!-- Notification banner -->
+  <div id="notif-banner" class="notif-banner hidden">
+    <span id="notif-text"></span>
+    <button id="notif-close">✕</button>
+  </div>
+
+  <!-- Sidebar / Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <button class="icon-btn" id="btn-prev" title="Bulan sebelumnya">‹</button>
+      <h1 class="month-title" id="month-title">Januari 2025</h1>
+      <button class="icon-btn" id="btn-next" title="Bulan berikutnya">›</button>
+      <button class="today-btn" id="btn-today">Hari Ini</button>
+    </div>
+    <div class="header-right">
+      <button class="icon-btn" id="btn-notif" title="Aktifkan notifikasi">🔔</button>
+      <button class="icon-btn" id="btn-bg" title="Ganti background">🖼️</button>
+      <button class="add-event-btn" id="btn-add">+ Event</button>
+    </div>
+  </header>
+
+  <!-- Today's events strip -->
+  <div id="today-strip" class="today-strip hidden">
+    <span class="today-strip-label">📅 Hari Ini:</span>
+    <div id="today-events-list" class="today-events-list"></div>
+  </div>
+
+  <!-- Calendar Grid -->
+  <main class="calendar-main">
+    <div class="weekday-labels">
+      <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span>
+      <span>Kam</span><span>Jum</span><span>Sab</span>
+    </div>
+    <div class="calendar-grid" id="calendar-grid"></div>
+  </main>
+
+  <!-- Modal: Add/Edit Event -->
+  <div class="modal-backdrop hidden" id="event-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-title">Tambah Event</h2>
+        <button class="icon-btn modal-close" id="modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <label>Judul Event
+          <input type="text" id="ev-title" placeholder="Nama event..." maxlength="60" />
+        </label>
+        <label>Tanggal
+          <input type="date" id="ev-date" />
+        </label>
+        <label>Tipe
+          <select id="ev-type">
+            <option value="general">📌 Umum</option>
+            <option value="birthday">🎂 Ulang Tahun</option>
+            <option value="bill">💸 Tagihan</option>
+            <option value="holiday">🌴 Liburan</option>
+            <option value="meeting">🤝 Meeting</option>
+            <option value="reminder">⏰ Pengingat</option>
+          </select>
+        </label>
+        <label>Pengulangan
+          <select id="ev-repeat">
+            <option value="none">Tidak diulang</option>
+            <option value="monthly">Setiap Bulan</option>
+            <option value="yearly">Setiap Tahun</option>
+          </select>
+        </label>
+        <label>Catatan
+          <textarea id="ev-notes" placeholder="Catatan tambahan..." rows="3"></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-danger hidden" id="btn-delete">Hapus</button>
+        <div class="modal-footer-right">
+          <button class="btn-secondary" id="btn-cancel">Batal</button>
+          <button class="btn-primary" id="btn-save">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Background picker -->
+  <div class="modal-backdrop hidden" id="bg-modal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Ganti Background</h2>
+        <button class="icon-btn modal-close" id="bg-modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <label>Upload gambar dari HP/PC
+          <input type="file" id="bg-file" accept="image/*" />
+        </label>
+        <label>Atau masukkan URL gambar
+          <input type="text" id="bg-url" placeholder="https://..." />
+        </label>
+        <label>Atau pilih gradien
+          <div class="gradient-picker">
+            <div class="gradient-swatch" data-gradient="linear-gradient(135deg,#0f0f1a,#1a1a3e)" style="background:linear-gradient(135deg,#0f0f1a,#1a1a3e)"></div>
+            <div class="gradient-swatch" data-gradient="linear-gradient(135deg,#0d1b2a,#1b4332)" style="background:linear-gradient(135deg,#0d1b2a,#1b4332)"></div>
+            <div class="gradient-swatch" data-gradient="linear-gradient(135deg,#1a0a2e,#3d1a6e)" style="background:linear-gradient(135deg,#1a0a2e,#3d1a6e)"></div>
+            <div class="gradient-swatch" data-gradient="linear-gradient(135deg,#0a1628,#c0392b)" style="background:linear-gradient(135deg,#0a1628,#c0392b)"></div>
+            <div class="gradient-swatch" data-gradient="linear-gradient(135deg,#1a1200,#3d2b00)" style="background:linear-gradient(135deg,#1a1200,#3d2b00)"></div>
+            <div class="gradient-swatch" data-gradient="linear-gradient(135deg,#0f1923,#1e3a5f)" style="background:linear-gradient(135deg,#0f1923,#1e3a5f)"></div>
+          </div>
+        </label>
+        <button class="btn-secondary full-width" id="bg-reset">Reset ke Default</button>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-right">
+          <button class="btn-secondary" id="bg-cancel">Batal</button>
+          <button class="btn-primary" id="bg-apply">Terapkan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Day detail panel (click on day) -->
+  <div class="day-panel hidden" id="day-panel">
+    <div class="day-panel-header">
+      <h3 id="day-panel-title"></h3>
+      <button class="icon-btn" id="day-panel-close">✕</button>
+    </div>
+    <div id="day-panel-events" class="day-panel-events"></div>
+    <button class="add-event-btn day-panel-add" id="day-panel-add">+ Tambah Event</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
