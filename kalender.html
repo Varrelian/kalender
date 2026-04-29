@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#6366f1">
+    <title>Kalender Pintar + Notifikasi</title>
+    <link rel="manifest" href="data:application/manifest+json,{
+        \"name\":\"Kalender Pintar\",
+        \"short_name\":\"Kalender\",
+        \"start_url\":\".\",
+        \"display\":\"standalone\",
+        \"background_color\":\"#ffffff\",
+        \"theme_color\":\"#6366f1\",
+        \"icons\":[{
+            \"src\":\"https://via.placeholder.com/192x192?text=K\",\"sizes\":\"192x192\",\"type\":\"image/png\"
+        }]
+    }">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            transition: background-image 0.3s ease;
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
+        /* Overlay biar teks kebaca */
+        .overlay {
+            background: rgba(0,0,0,0.6);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255,255,255,0.95);
+            border-radius: 32px;
+            backdrop-filter: blur(2px);
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+            overflow: hidden;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .month-nav {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .month-nav button {
+            background: #6366f1;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        .month-nav button:hover {
+            background: #4f46e5;
+            transform: scale(0.97);
+        }
+
+        #monthYear {
+            font-size: 1.6rem;
+            font-weight: bold;
+            min-width: 180px;
+            text-align: center;
+        }
+
+        /* controls */
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .controls button, .bg-controls label, .bg-controls button {
+            background: #f1f5f9;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+
+        .controls button:hover, .bg-controls label:hover, .bg-controls button:hover {
+            background: #cbd5e1;
+        }
+
+        .bg-controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* kalender grid */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            margin: 20px 0;
+        }
+
+        .day-name {
+            text-align: center;
+            font-weight: bold;
+            padding: 10px;
+            background: #eef2ff;
+            border-radius: 16px;
+        }
+
+        .calendar-day {
+            background: white;
+            border-radius: 20px;
+            padding: 12px 8px;
+            min-height: 100px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 1px solid #e2e8f0;
+            position: relative;
+        }
+
+        .calendar-day:hover {
+            transform: scale(0.98);
+            background: #f8fafc;
+            border-color: #6366f1;
+        }
+
+        .day-number {
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-bottom: 8px;
+        }
+
+        .event-list {
+            font-size: 0.7rem;
+            max-height: 65px;
+            overflow-y: auto;
+        }
+
+        .event-badge {
+            background: #6366f1;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 20px;
+            margin: 2px 0;
+            display: inline-block;
+            font-size: 0.65rem;
+            white-space: nowrap;
+            overflow-x: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+
+        .other-month {
+            background: #f9fafb;
+            color: #94a3b8;
+        }
+
+        /* modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 32px;
+            padding: 24px;
+            width: 90%;
+            max-width: 450px;
+            animation: fadeIn 0.2s;
+        }
+
+        .modal-content input, .modal-content select, .modal-content textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        button.danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+
+        @media (max-width: 700px) {
+            .calendar-day { min-height: 70px; padding: 6px; }
+            .day-number { font-size: 0.9rem; }
+            .event-badge { font-size: 0.55rem; white-space: normal; }
+            .container { padding: 12px; }
+        }
+    </style>
+</head>
+<body id="appBody">
+<div class="overlay">
+    <div class="container">
+        <div class="header">
+            <div class="month-nav">
+                <button id="prevMonth">◀</button>
+                <div id="monthYear"></div>
+                <button id="nextMonth">▶</button>
+            </div>
+            <div class="controls">
+                <button id="todayBtn">Hari Ini</button>
+                <div class="bg-controls">
+                    <label for="bgImageInput" style="cursor:pointer;">🖼 Ganti BG</label>
+                    <input type="file" id="bgImageInput" accept="image/*">
+                    <button id="resetBgBtn">↺ Reset BG</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="calendar-grid" id="calendarGrid"></div>
+        <p style="text-align:center; font-size:12px; margin-top:10px;">✨ Klik tanggal → tambah event. Event bisa repeat tahunan/bulanan. Notifikasi akan muncul di HP (izin dulu ya!)</p>
+    </div>
+</div>
+
+<!-- Modal Event -->
+<div id="eventModal" class="modal">
+    <div class="modal-content">
+        <h3 id="modalTitle">Tambah Event</h3>
+        <input type="text" id="eventName" placeholder="Nama event (contoh: Ultah Sinta)" required>
+        <select id="eventType">
+            <option value="🎂">🎂 Ultah</option>
+            <option value="💍">💍 Anniversary</option>
+            <option value="📅">📅 Meeting</option>
+            <option value="💰">💰 Tagihan</option>
+            <option value="🎉">🎉 Lainnya</option>
+        </select>
+        <select id="repeatType">
+            <option value="none">Tidak berulang</option>
+            <option value="yearly">Setiap tahun (yearly)</option>
+            <option value="monthly">Setiap bulan (monthly)</option>
+        </select>
+        <input type="time" id="eventTime" value="09:00">
+        <textarea id="eventNote" placeholder="Catatan tambahan..."></textarea>
+        <div class="modal-buttons">
+            <button id="saveEventBtn">Simpan</button>
+            <button id="deleteEventBtn" class="danger" style="display:none;">Hapus</button>
+            <button id="closeModalBtn">Batal</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- DATA KALENDER ----------
+    let currentDate = new Date();
+    let events = JSON.parse(localStorage.getItem('calendarEvents')) || [];
+
+    function saveEvents() {
+        localStorage.setItem('calendarEvents', JSON.stringify(events));
+        checkAndNotifyToday(); // setiap simpan, cek notif hari ini
+    }
+
+    // fungsi notifikasi push (perlu izin user)
+    async function requestNotificationPermission() {
+        if ('Notification' in window) {
+            const permission = await Notification.requestPermission();
+            if (permission === 'granted') {
+                console.log('Notifikasi diizinkan');
+                showLocalNotification('✅ Kalender Siap', 'Notifikasi akan muncul untuk event hari ini!');
+            }
+        }
+    }
+
+    function showLocalNotification(title, body) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+            navigator.serviceWorker?.ready.then(registration => {
+                registration.showNotification(title, { body, icon: 'https://via.placeholder.com/64?text=K', vibrate: [200,100,200] });
+            }).catch(() => {
+                new Notification(title, { body });
+            });
+        } else if (Notification.permission === 'default') {
+            // minta izin nanti pas pertama interaksi
+        }
+    }
+
+    // cek event hari ini & kirim notif (hanya 1x per hari)
+    let lastNotifiedDate = localStorage.getItem('lastNotifiedDate') || '';
+    function checkAndNotifyToday() {
+        const today = new Date();
+        const todayStr = today.toDateString();
+        if (lastNotifiedDate === todayStr) return;
+        
+        const todayEvents = getEventsForDate(today);
+        if (todayEvents.length > 0) {
+            const names = todayEvents.map(e => `${e.type} ${e.name}`).join(', ');
+            showLocalNotification('📅 Event Hari Ini', `Hari ini: ${names}`);
+            localStorage.setItem('lastNotifiedDate', todayStr);
+        }
+    }
+
+    // ambil event untuk tanggal tertentu (perhatikan repeat)
+    function getEventsForDate(date) {
+        const target = new Date(date);
+        target.setHours(0,0,0,0);
+        return events.filter(ev => {
+            const evDate = new Date(ev.date);
+            evDate.setHours(0,0,0,0);
+            if (ev.repeat === 'none') return evDate.getTime() === target.getTime();
+            if (ev.repeat === 'yearly') {
+                return evDate.getMonth() === target.getMonth() && evDate.getDate() === target.getDate();
+            }
+            if (ev.repeat === 'monthly') {
+                return evDate.getDate() === target.getDate();
+            }
+            return false;
+        });
+    }
+
+    // render kalender
+    function renderCalendar() {
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth();
+        const firstDayOfMonth = new Date(year, month, 1);
+        const startDay = firstDayOfMonth.getDay(); // 0 minggu
+        const daysInMonth = new Date(year, month+1, 0).getDate();
+        
+        const prevMonthDays = new Date(year, month, 0).getDate();
+        const grid = document.getElementById('calendarGrid');
+        grid.innerHTML = '';
+        
+        const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        dayNames.forEach(day => {
+            const div = document.createElement('div');
+            div.className = 'day-name';
+            div.innerText = day;
+            grid.appendChild(div);
+        });
+        
+        let row = [];
+        // hari dari bulan sebelumnya
+        for(let i = startDay-1; i >= 0; i--) {
+            const prevDate = prevMonthDays - i;
+            row.push({date: new Date(year, month-1, prevDate), isCurrentMonth: false, dayNum: prevDate});
+        }
+        // bulan ini
+        for(let d=1; d<=daysInMonth; d++) {
+            row.push({date: new Date(year, month, d), isCurrentMonth: true, dayNum: d});
+        }
+        // sisa 42 sel
+        const remaining = 42 - row.length;
+        for(let i=1; i<=remaining; i++) {
+            row.push({date: new Date(year, month+1, i), isCurrentMonth: false, dayNum: i});
+        }
+        
+        row.forEach(cell => {
+            const dayDiv = document.createElement('div');
+            dayDiv.className = 'calendar-day';
+            if(!cell.isCurrentMonth) dayDiv.classList.add('other-month');
+            const dayNumber = document.createElement('div');
+            dayNumber.className = 'day-number';
+            dayNumber.innerText = cell.dayNum;
+            dayDiv.appendChild(dayNumber);
+            
+            const eventContainer = document.createElement('div');
+            eventContainer.className = 'event-list';
+            const eventsToday = getEventsForDate(cell.date);
+            eventsToday.slice(0,3).forEach(ev => {
+                const badge = document.createElement('div');
+                badge.className = 'event-badge';
+                badge.innerText = `${ev.type} ${ev.name}`;
+                badge.title = ev.note ? ev.note : '';
+                eventContainer.appendChild(badge);
+            });
+            if(eventsToday.length > 3) {
+                const more = document.createElement('div');
+                more.className = 'event-badge';
+                more.innerText = `+${eventsToday.length-3} lagi`;
+                eventContainer.appendChild(more);
+            }
+            dayDiv.appendChild(eventContainer);
+            dayDiv.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openModalForDate(cell.date);
+            });
+            grid.appendChild(dayDiv);
+        });
+        
+        document.getElementById('monthYear').innerText = `${firstDayOfMonth.toLocaleDateString('id-ID', {month:'long', year:'numeric'})}`;
+    }
+    
+    let selectedDateForModal = null;
+    let editingEventId = null;
+    
+    function openModalForDate(date) {
+        selectedDateForModal = new Date(date);
+        selectedDateForModal.setHours(0,0,0,0);
+        editingEventId = null;
+        document.getElementById('modalTitle').innerText = `Tambah Event ${selectedDateForModal.toLocaleDateString()}`;
+        document.getElementById('eventName').value = '';
+        document.getElementById('eventType').value = '🎂';
+        document.getElementById('repeatType').value = 'none';
+        document.getElementById('eventTime').value = '09:00';
+        document.getElementById('eventNote').value = '';
+        document.getElementById('deleteEventBtn').style.display = 'none';
+        document.getElementById('eventModal').style.display = 'flex';
+    }
+    
+    function editEvent(eventId) {
+        const ev = events.find(e => e.id == eventId);
+        if(!ev) return;
+        selectedDateForModal = new Date(ev.date);
+        editingEventId = ev.id;
+        document.getElementById('modalTitle').innerText = `Edit Event`;
+        document.getElementById('eventName').value = ev.name;
+        document.getElementById('eventType').value = ev.type;
+        document.getElementById('repeatType').value = ev.repeat;
+        document.getElementById('eventTime').value = ev.time || '09:00';
+        document.getElementById('eventNote').value = ev.note || '';
+        document.getElementById('deleteEventBtn').style.display = 'block';
+        document.getElementById('eventModal').style.display = 'flex';
+    }
+    
+    function saveEventFromModal() {
+        const name = document.getElementById('eventName').value.trim();
+        if(!name) return alert('Nama event harus diisi!');
+        const type = document.getElementById('eventType').value;
+        const repeat = document.getElementById('repeatType').value;
+        const time = document.getElementById('eventTime').value;
+        const note = document.getElementById('eventNote').value;
+        
+        if(editingEventId) {
+            const index = events.findIndex(e => e.id == editingEventId);
+            if(index !== -1) {
+                events[index] = {...events[index], name, type, repeat, time, note};
+            }
+        } else {
+            const newEvent = {
+                id: Date.now(),
+                date: selectedDateForModal.toISOString(),
+                name, type, repeat, time, note
+            };
+            events.push(newEvent);
+        }
+        saveEvents();
+        renderCalendar();
+        closeModal();
+    }
+    
+    function deleteCurrentEvent() {
+        if(editingEventId && confirm('Hapus event ini?')) {
+            events = events.filter(e => e.id != editingEventId);
+            saveEvents();
+            renderCalendar();
+            closeModal();
+        }
+    }
+    
+    function closeModal() {
+        document.getElementById('eventModal').style.display = 'none';
+        editingEventId = null;
+    }
+    
+    // pindah bulan
+    document.getElementById('prevMonth').addEventListener('click', () => {
+        currentDate.setMonth(currentDate.getMonth()-1);
+        renderCalendar();
+    });
+    document.getElementById('nextMonth').addEventListener('click', () => {
+        currentDate.setMonth(currentDate.getMonth()+1);
+        renderCalendar();
+    });
+    document.getElementById('todayBtn').addEventListener('click', () => {
+        currentDate = new Date();
+        renderCalendar();
+    });
+    
+    // Background ganti
+    const bgInput = document.getElementById('bgImageInput');
+    const bodyEl = document.getElementById('appBody');
+    bgInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if(file) {
+            const url = URL.createObjectURL(file);
+            bodyEl.style.backgroundImage = `url(${url})`;
+            localStorage.setItem('customBg', url);
+        }
+    });
+    document.getElementById('resetBgBtn').addEventListener('click', () => {
+        bodyEl.style.backgroundImage = '';
+        localStorage.removeItem('customBg');
+    });
+    const savedBg = localStorage.getItem('customBg');
+    if(savedBg) bodyEl.style.backgroundImage = `url(${savedBg})`;
+    else bodyEl.style.backgroundImage = 'linear-gradient(145deg, #667eea 0%, #764ba2 100%)';
+    
+    // service worker untuk PWA (installable & notifikasi push di HP)
+    if('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(()=>{
+            // fallback: bikin sw.js secara dinamis karena kita di file html local sekaligus
+            registerDynamicSW();
+        });
+    }
+    function registerDynamicSW() {
+        const swCode = `self.addEventListener('install', e => self.skipWaiting());
+        self.addEventListener('fetch', e => {});
+        self.addEventListener('notificationclick', e => { e.notification.close(); });`;
+        const blob = new Blob([swCode], {type: 'application/javascript'});
+        const url = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(url).then(reg => console.log('SW berhasil'));
+    }
+    
+    // minta izin notifikasi setelah klik pertama di halaman
+    document.body.addEventListener('click', function once() {
+        requestNotificationPermission();
+        document.body.removeEventListener('click', once);
+    });
+    
+    // event double click pada event badge (demo edit cepat) optional
+    document.getElementById('calendarGrid')?.addEventListener('dblclick', (e) => {
+        // advanced: cek klik pada badge, cari event
+    });
+    
+    // tombol modal
+    document.getElementById('saveEventBtn').addEventListener('click', saveEventFromModal);
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('deleteEventBtn').addEventListener('click', deleteCurrentEvent);
+    
+    // render awal
+    renderCalendar();
+    setTimeout(() => checkAndNotifyToday(), 1000);
+</script>
+</body>
+</html>
